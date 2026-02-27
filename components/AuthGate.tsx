@@ -17,10 +17,7 @@ const AuthGate: React.FC<AuthGateProps> = ({ onUnlock }) => {
     const [showInstructions, setShowInstructions] = useState(false);
 
     useEffect(() => {
-        // If we want to hard bypass the API key request when deployed to web:
-        // By setting the api key to 'SERVER_SUPPLIED', the app knows to just use the proxy.
-        // We do this immediately upon successful password, or we can just mock it here
-        // so the frontend doesn't complain about the missing key if it checking for it locally.
+        // Check if we have a persisted key already
         const cachedKey = localStorage.getItem('tect_gemini_key');
         if (cachedKey) {
             onUnlock(cachedKey);
@@ -30,9 +27,6 @@ const AuthGate: React.FC<AuthGateProps> = ({ onUnlock }) => {
     const handlePasswordSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (password === ACCESS_PASSWORD) {
-            // Bypass API key screen in deployment mode since the proxy handles it.
-            localStorage.setItem('tect_gemini_key', 'SERVER_PROXY_KEY');
-            onUnlock('SERVER_PROXY_KEY');
             setStep('apikey');
             setError(null);
         } else {

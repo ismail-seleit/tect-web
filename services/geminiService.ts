@@ -34,26 +34,34 @@ const MODEL_ID = "gemini-3-flash-preview";
  * Returns a text description of the style to use as context instead of the image.
  */
 export const analyzeStyleImage = async (base64Image: string): Promise<{ styleDescription: string }> => {
+  const cleanBase64 = base64Image.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, "");
+
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'analyzeStyleImage',
-        args: {
-          base64Image,
-          systemInstruction: STYLE_ANALYSIS_SYSTEM_PROMPT
-        }
-      })
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: {
+        parts: [
+          { inlineData: { mimeType: "image/png", data: cleanBase64 } },
+          { text: "Analyze the style of this image." },
+        ],
+      },
+      config: {
+        systemInstruction: STYLE_ANALYSIS_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            styleDescription: { type: Type.STRING },
+          },
+          required: ["styleDescription"],
+        },
+      },
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
-    return data as { styleDescription: string };
+    const text = response.text;
+    if (!text) throw new Error("No response from Gemini");
+    return JSON.parse(text) as { styleDescription: string };
   } catch (error) {
     console.error("Gemini Style Analysis Error:", error);
     throw error;
@@ -65,26 +73,35 @@ export const analyzeStyleImage = async (base64Image: string): Promise<{ styleDes
  * Returns Tier and Summary.
  */
 export const analyzeGeometryImage = async (base64Image: string): Promise<AnalysisResult> => {
+  const cleanBase64 = base64Image.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, "");
+
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'analyzeGeometryImage',
-        args: {
-          base64Image,
-          systemInstruction: ANALYSIS_SYSTEM_PROMPT
-        }
-      })
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: {
+        parts: [
+          { inlineData: { mimeType: "image/png", data: cleanBase64 } },
+          { text: "Analyze this architecture geometry." },
+        ],
+      },
+      config: {
+        systemInstruction: ANALYSIS_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            tier: { type: Type.STRING, enum: ["TIER 0", "TIER 1", "TIER 2", "TIER 3", "TIER 4"] },
+            summary: { type: Type.STRING },
+          },
+          required: ["tier", "summary"],
+        },
+      },
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
-    return data as AnalysisResult;
+    const text = response.text;
+    if (!text) throw new Error("No response from Gemini");
+    return JSON.parse(text) as AnalysisResult;
   } catch (error) {
     console.error("Gemini Analysis Error:", error);
     throw error;
@@ -97,25 +114,31 @@ export const analyzeGeometryImage = async (base64Image: string): Promise<Analysi
  */
 export const analyzeTextConcept = async (conceptText: string): Promise<AnalysisResult> => {
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'analyzeTextConcept',
-        args: {
-          conceptText,
-          systemInstruction: CONCEPT_ANALYSIS_SYSTEM_PROMPT
-        }
-      })
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: {
+        parts: [
+          { text: `User Concept Description: "${conceptText}"` },
+        ],
+      },
+      config: {
+        systemInstruction: CONCEPT_ANALYSIS_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            tier: { type: Type.STRING, enum: ["TEXT_CONCEPT"] },
+            summary: { type: Type.STRING },
+          },
+          required: ["tier", "summary"],
+        },
+      },
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
-    return data as AnalysisResult;
+    const text = response.text;
+    if (!text) throw new Error("No response from Gemini");
+    return JSON.parse(text) as AnalysisResult;
   } catch (error) {
     console.error("Gemini Concept Analysis Error:", error);
     throw error;
@@ -154,22 +177,37 @@ export const generateArchitecturalDirections = async (
   parts.push({ text: "TASK: Propose 3 architectural directions combining Input 1 (Form) and Input 2 (Style)." });
 
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'generateArchitecturalDirections',
-        args: { parts, systemInstruction: DIRECTIONS_SYSTEM_PROMPT }
-      })
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: { parts },
+      config: {
+        systemInstruction: DIRECTIONS_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            directions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  description: { type: Type.STRING },
+                },
+                required: ["id", "title", "description"],
+              },
+            },
+          },
+          required: ["directions"],
+        },
+      },
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
-    return data as DirectionsResult;
+    const text = response.text;
+    if (!text) throw new Error("No response from Gemini");
+    return JSON.parse(text) as DirectionsResult;
   } catch (error) {
     console.error("Gemini Directions Error:", error);
     throw error;
@@ -224,26 +262,25 @@ export const generateFinalPrompt = async (
   }
 
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'generateFinalPrompt',
-        args: { parts, systemInstruction: ELITE_ARCHITECT_SYSTEM_PROMPT }
-      })
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: {
+        parts: parts,
+      },
+      config: {
+        systemInstruction: ELITE_ARCHITECT_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+      },
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
     try {
-      const json = JSON.parse(data.text);
+      const text = response.text;
+      if (!text) return "Failed to generate prompt.";
+      const json = JSON.parse(text);
       return JSON.stringify(json, null, 2);
-    } catch {
-      return data.text;
+    } catch (e) {
+      return response.text || "Failed to generate prompt.";
     }
   } catch (error) {
     console.error("Gemini Synthesis Error:", error);
@@ -283,22 +320,37 @@ export const generateNextSteps = async (
   });
 
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'generateNextSteps',
-        args: { parts, systemInstruction: NEXT_STEPS_SYSTEM_PROMPT }
-      })
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: { parts },
+      config: {
+        systemInstruction: NEXT_STEPS_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            directions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  description: { type: Type.STRING },
+                },
+                required: ["id", "title", "description"],
+              },
+            },
+          },
+          required: ["directions"],
+        },
+      },
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
-    return data as DirectionsResult;
+    const text = response.text;
+    if (!text) throw new Error("No response from Gemini");
+    return JSON.parse(text) as DirectionsResult;
   } catch (error) {
     console.error("Gemini Next Steps Error:", error);
     throw error;
@@ -315,28 +367,42 @@ export const generateEditDirections = async (
   const cleanImage = renderedImageBase64.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, "");
 
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'generateEditDirections',
-        args: {
-          parts: [
-            { inlineData: { mimeType: "image/png", data: cleanImage } },
-            { text: `User Edit Request: "${userRequest}"` }
-          ],
-          systemInstruction: EDIT_DIRECTIONS_SYSTEM_PROMPT
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: {
+        parts: [
+          { inlineData: { mimeType: "image/png", data: cleanImage } },
+          { text: `User Edit Request: "${userRequest}"` }
+        ]
+      },
+      config: {
+        systemInstruction: EDIT_DIRECTIONS_SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            directions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  description: { type: Type.STRING },
+                },
+                required: ["id", "title", "description"],
+              },
+            },
+          },
+          required: ["directions"],
         }
-      })
+      }
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
-    return data as DirectionsResult;
+    const text = response.text;
+    if (!text) throw new Error("No response from Gemini");
+    return JSON.parse(text) as DirectionsResult;
   } catch (error) {
     console.error("Gemini Edit Directions Error:", error);
     throw error;
@@ -354,28 +420,22 @@ export const generateEditExecutionPrompt = async (
   const cleanImage = renderedImageBase64.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, "");
 
   try {
-    const response = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        functionName: 'generateEditExecutionPrompt',
-        args: {
-          parts: [
-            { inlineData: { mimeType: "image/png", data: cleanImage } },
-            { text: `Selected Edit Strategy: ${selectedDirectionTitle} - ${selectedDirectionDesc}` }
-          ],
-          systemInstruction: EDIT_EXECUTION_SYSTEM_PROMPT
-        }
-      })
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_ID,
+      contents: {
+        parts: [
+          { inlineData: { mimeType: "image/png", data: cleanImage } },
+          { text: `Selected Edit Strategy: ${selectedDirectionTitle} - ${selectedDirectionDesc}` }
+        ]
+      },
+      config: {
+        systemInstruction: EDIT_EXECUTION_SYSTEM_PROMPT,
+        // responseMimeType: "application/json" // Removed to allow plain text response
+      }
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Proxy error: ${response.status} ${text}`);
-    }
-
-    const data = await response.json();
-    return data.text || "Failed to generate edit prompt.";
+    return response.text || "Failed to generate edit prompt.";
 
   } catch (error) {
     console.error("Gemini Edit Execution Error:", error);
