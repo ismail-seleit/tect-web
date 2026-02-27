@@ -1,0 +1,7 @@
+{
+  "name": "tect_v2",
+  "description": "An elite architectural design assistant that crafts high-fidelity prompts for rendering based on geometry and style inputs.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
